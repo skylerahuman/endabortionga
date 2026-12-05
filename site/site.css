@@ -39,7 +39,8 @@
 	.landing-art img { height: clamp(8rem, 22svh, 12rem); object-position: 65% 49%; }
 }
 .join-card { max-width: 48rem; padding: clamp(1rem, 3vw, 2rem); border: 1px solid #cfc4b0; background: #faf7f1; }
-.join-card h2 { font: 700 2.1rem/1.05 'Cormorant Garamond', Georgia, serif; margin-bottom: .5rem; }
+.join-card h1 { font: 700 clamp(2.15rem, 5vw, 3.5rem)/1.02 'Cormorant Garamond', Georgia, serif; margin-bottom: .65rem; }
+.signup-status { margin-block: .75rem; padding: .85rem 1rem; max-width: 36rem; background: #ece5d8; border-left: 4px solid #7b1e1e; }
 .join-form { display: grid; gap: 1rem; margin-top: 1rem; }
 .join-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: .65rem 1rem; }
 .join-fields label { display: grid; gap: .25rem; font-weight: 600; }
@@ -73,4 +74,3 @@ a:focus-visible { outline: 2px solid #7b1e1e; outline-offset: 4px; }
 .skip-link { position: absolute; left: .5rem; top: -10rem; z-index: 100; padding: .75rem; background: #f5f0e6; }
 .skip-link:focus { top: .5rem; }
 .donation-form { display: block; width: 100%; max-width: 36rem; height: 740px; margin: .5rem 0 1rem; background: #fff; border: 1px solid #cfc4b0; }
-#movement-map { min-width: 0; }

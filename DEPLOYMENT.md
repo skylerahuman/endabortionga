@@ -4,14 +4,13 @@ Public URLs are `/`, `/connect`, and `/support`. `/join` and `/donations` redire
 Old article routes, bill text and account screens are not exposed by the new frontend. The existing
 application, data and payment integration are not deleted.
 
-## Landing page and map
+## Landing page
 
 The landing page follows the [End Abortion Georgia NotebookLM notebook](https://notebook.google.com/notebook/da817bd5-4090-4862-9de6-c841434bcb1e), particularly the Foundation to Abolish Abortion's Dobbs amicus brief, *The Five Tenets of Abolitionism*, and the SBC resolution *On Abolishing Abortion*. The 501(c)(4) identity was supplied by the site owner. The artwork is a compressed copy of `static/images/backdrop.png` in Git history.
 
-The logo, typography, palette, map CSS, map data and map JavaScript assets came from the previous
-public production build. `site/assets/connect.js` mounts that exact map component without loading
-the old site navigation or sections. `deploy/serve.py` serves only files in `deploy/manifest.py`
-and forwards the single read-only aggregate endpoint to the legacy app over loopback. Give embeds
+The logo, typography, and palette came from the previous production build. The engagement map,
+its public data endpoint, and the archived pages are not served. `deploy/serve.py` serves only
+published files in `deploy/manifest.py` and the Connect signup/confirmation flows. Give embeds
 the existing campaign checkout directly and keeps a separate-page link only as a fallback. The
 site does not process payments.
 
@@ -19,8 +18,7 @@ site does not process payments.
 
 Push to `dev` and open a PR from `dev` to protected `prd`. After the owner merges and the GitHub
 `prd` workflow passes, `eag-public-deploy.timer` pulls allowlisted static assets from that exact
-commit. It switches releases by atomic symlink and verifies all three pages and the live region API
-locally. The poll runs about every five minutes; no secrets go to GitHub Actions.
+commit. It switches releases by atomic symlink and verifies all three pages locally. The poll runs about every five minutes; no secrets go to GitHub Actions.
 
 The public frontend runs on port 3103 behind Caddy and the original backend remains on port 3101.
 Neither port should be opened in the Lightsail firewall. The public Caddy apex upstream is
@@ -38,13 +36,12 @@ restart `eag-public.service`, and enable `eag-public-deploy.timer` and `eag-orga
 
 ## Organizing records
 
-Connect records full name, email, optional ZIP and Georgia House district, and versioned email
-consent. District is self-reported, not inferred from ZIP. No home address, payment details, donor
-records, or voter-file information are collected. A short-lived confirmation link must be followed
-by a button press before adding a confirmed signup. The worker retries outages, purges unconfirmed
-signups after 48 hours and leaves existing Resend unsubscribes intact. Only name/email go to Resend;
-the existing platform sync imports the audience with legislative/event opt-ins. Signup does not
-change map figures or create a district assignment in the legacy app.
+Connect records email, optional ZIP, and versioned email consent. Submitting the form redirects to
+Give with an explicit note that giving is optional. A short-lived confirmation link must be
+followed by a button press before adding a confirmed signup. The worker retries outages, purges
+unconfirmed signups after 48 hours and leaves existing Resend unsubscribes intact. Only email goes
+to Resend; the existing platform sync imports confirmed signups from the same audience. There is
+no public login, account creation form, or recipient preference menu.
 
 Authorized staff can export local confirmed records via the host (no public export endpoint):
 

@@ -80,8 +80,6 @@ def validate_health(release):
             for path, name in PAGES.items():
                 if get(LOCAL + path, LIMIT) != (release / name).read_bytes():
                     raise ValueError("Live content differs from release")
-            if len(json.loads(get(LOCAL + "/api/regions", LIMIT))["regions"]) != 6:
-                raise ValueError("Live map data is not available")
             return
         except (URLError, OSError, ValueError):
             time.sleep(0.5)

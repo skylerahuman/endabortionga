@@ -8,7 +8,7 @@ import secrets
 import sqlite3
 import time
 
-CONSENT = "legislative-organizing-email-v1"
+CONSENT = "end-abortion-georgia-email-updates-v1"
 PENDING_TTL = 48 * 3600
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS pending (
@@ -31,17 +31,14 @@ CREATE TABLE IF NOT EXISTS limits (
 
 
 def fields(form):
-    name = ' '.join(form.get('name', '').split())
     email = form.get('email', '').strip().lower()
     zip_code = form.get('zip', '').strip()
-    district = form.get('district', '').strip()
-    if (not 1 <= len(name) <= 100 or any(ord(c) < 32 or ord(c) == 127 for c in name)
+    if (set(form) - {'email', 'zip', 'consent', 'website'}
             or len(email) > 254 or not re.fullmatch(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+", email)
             or (zip_code and not re.fullmatch(r'[0-9]{5}', zip_code))
-            or (district and (not re.fullmatch(r'[0-9]{1,3}', district) or not 1 <= int(district) <= 180))
             or form.get('consent') != 'yes'):
         raise ValueError('Invalid signup')
-    return email, name, zip_code or None, int(district) if district else None
+    return email, zip_code or None
 
 
 class Store:
@@ -75,7 +72,7 @@ class Store:
 
     def signup(self, entry, ip, now=None):
         now = int(time.time()) if now is None else now
-        email, name, zip_code, district = entry
+        email, zip_code = entry
         bucket = now // 3600
         with self.db() as db:
             db.execute('BEGIN IMMEDIATE')
@@ -89,8 +86,9 @@ class Store:
             if db.execute('SELECT 1 FROM contacts WHERE email=?', (email,)).fetchone():
                 return True
             db.execute('DELETE FROM pending WHERE email=? AND requested<?', (email, now - PENDING_TTL))
-            db.execute('INSERT OR IGNORE INTO pending (email,name,zip,district,nonce,requested) VALUES (?,?,?,?,?,?)',
-                       (email, name, zip_code, district, secrets.token_hex(16), now))
+            # The unused name column is retained for compatibility with the existing DB schema.
+            db.execute("INSERT OR IGNORE INTO pending (email,name,zip,nonce,requested) VALUES (?,'',?,?,?)",
+                       (email, zip_code, secrets.token_hex(16), now))
             return True
 
     def confirm(self, token, now=None):
@@ -106,8 +104,8 @@ class Store:
                                  (nonce, now - PENDING_TTL)).fetchone()
             if pending is None:
                 return False
-            db.execute('INSERT OR IGNORE INTO contacts (email,name,zip,district,requested,confirmed,consent) '
-                       'VALUES (?,?,?,?,?,?,?)', (*tuple(pending)[:4], pending['requested'], now, CONSENT))
+            db.execute("INSERT OR IGNORE INTO contacts (email,name,zip,requested,confirmed,consent) "
+                       "VALUES (?,'',?,?,?,?)", (pending['email'], pending['zip'], pending['requested'], now, CONSENT))
             db.execute('DELETE FROM pending WHERE nonce=?', (nonce,))
             return True
 

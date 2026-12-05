@@ -1,4 +1,4 @@
-"""Serve the three public pages; relay only the existing public map aggregates."""
+"""Serve the three public pages and email-confirmed organizing signup."""
 import argparse
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -6,17 +6,17 @@ from ipaddress import ip_address
 from pathlib import Path
 import re
 import sqlite3
-from urllib.error import URLError
 from urllib.parse import parse_qs
-from urllib.request import urlopen
 
 from manifest import ASSETS, PAGES, ALIASES
 from organize_store import Store, fields
 
-TYPES = {".css": "text/css; charset=utf-8", ".html": "text/html; charset=utf-8",
-         ".js": "text/javascript; charset=utf-8", ".json": "application/json", ".png": "image/png",
-         ".webp": "image/webp"}
-REGION_LIMIT = 512 * 1024
+TYPES = {'.css': 'text/css; charset=utf-8', '.html': 'text/html; charset=utf-8',
+         '.png': 'image/png', '.webp': 'image/webp'}
+SIGNUP_NOTICE = (
+    b'<div class="signup-status" role="status"><strong>Check your email to confirm your signup.</strong> '
+    b'Giving is optional and is not required to join.</div>'
+)
 SIGNUP = '/connect/signup'
 CONFIRM = '/connect/confirm'
 
@@ -90,9 +90,13 @@ class Handler(BaseHTTPRequestHandler):
                 if not store.signup(entry, peer):
                     self.signup_page('Please try again later', 'There have been too many signup attempts.', 429)
                     return
-            self.signup_page('Check your inbox', 'If this is a new signup, we’ll email you a link to confirm.')
+            self.send_response(303)
+            self.send_header('Location', '/support?after=signup')
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Content-Length', '0')
+            self.end_headers()
         except (ValueError, TimeoutError):
-            self.signup_page('Please check your details', 'Enter your name, a valid email, and check the consent box. ZIP and district are optional.', 400)
+            self.signup_page('Please check your details', 'Enter a valid email and check the consent box. ZIP is optional.', 400)
         except sqlite3.Error:
             self.signup_page('Signup unavailable', 'Please try again in a little while.', 503)
 
@@ -122,17 +126,6 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
-        if route == "/api/regions":
-            try:
-                with urlopen(self.server.regions_url, timeout=5) as response:
-                    data = response.read(REGION_LIMIT + 1)
-                if len(data) > REGION_LIMIT:
-                    raise ValueError("Oversized region data")
-            except (URLError, OSError, ValueError):
-                self.send_error(503)
-                return
-            self.send_content(data, ".json", "no-store")
-            return
         name = PAGES.get(route)
         if name is None and route[1:] in ASSETS:
             name = route[1:]
@@ -145,8 +138,11 @@ class Handler(BaseHTTPRequestHandler):
         except OSError:
             self.send_error(503)
             return
-        self.send_content(data, path.suffix, 'no-cache', allow_checkout=route == '/support',
-                          allow_form=route == '/connect')
+        after_signup = route == '/support' and query == 'after=signup'
+        if after_signup:
+            data = data.replace(b'<!-- signup-status -->', SIGNUP_NOTICE, 1)
+        self.send_content(data, path.suffix, 'no-store' if after_signup else 'no-cache',
+                          allow_checkout=route == '/support', allow_form=route == '/connect')
 
     def send_content(self, data, suffix, cache, allow_checkout=False, allow_form=False,
                      status=200, private=False):
@@ -159,7 +155,7 @@ class Handler(BaseHTTPRequestHandler):
         frame_src = 'https://givebutter.com' if allow_checkout else "'none'"
         form_action = "'self'" if allow_form else "'none'"
         self.send_header("Content-Security-Policy",
-                         "default-src 'none'; script-src 'self'; connect-src 'self'; "
+                         "default-src 'none'; "
                          "img-src 'self' data:; style-src 'self' https://fonts.googleapis.com; "
                          "font-src https://fonts.gstatic.com; frame-src " + frame_src +
                          "; base-uri 'none'; frame-ancestors 'none'; form-action " + form_action)
@@ -173,14 +169,12 @@ if __name__ == "__main__":
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", default=8000, type=int)
-    parser.add_argument('--regions-url', default='http://127.0.0.1:3101/api/regions')
     parser.add_argument('--organizing-db', type=Path)
     parser.add_argument('--origin', default='https://endabortionga.org')
     parser.add_argument('--trust-proxy', action='store_true')
     args = parser.parse_args()
     with ThreadingHTTPServer((args.host, args.port), Handler) as server:
         server.root = args.root
-        server.regions_url = args.regions_url
         server.organizing = Store(args.organizing_db) if args.organizing_db else None
         server.origin = args.origin
         server.trust_proxy = args.trust_proxy

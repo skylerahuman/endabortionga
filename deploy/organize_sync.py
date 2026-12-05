@@ -50,22 +50,18 @@ class Resend:
         status, body = self.request('/emails', {
             'from': self.sender, 'to': [email], 'reply_to': 'communications@endabortionga.org',
             'subject': 'Confirm your End Abortion Georgia signup',
-            'text': ('Confirm your email to receive legislative and organizing updates from End Abortion Georgia.\n\n'
+            'text': ('Confirm your email to receive updates from End Abortion Georgia.\n\n'
                      f'{url}\n\nThis link expires in 48 hours. If you did not request this, you can ignore this email.'),
         }, 'eag-confirm/' + nonce)
         return 200 <= status < 300 and bool(body.get('id')), status
 
-    def subscribe(self, email, name):
+    def subscribe(self, email):
         path = '/contacts/' + quote(email, safe='')
         status, contact = self.request(path)
         if status == 200 and contact.get('unsubscribed') is True:
             return 'suppressed', status
         if status == 404:
-            first, _, rest = name.partition(' ')
-            data = {'email': email, 'first_name': first, 'segments': [{'id': self.audience}]}
-            if rest:
-                data['last_name'] = rest
-            status, _ = self.request('/contacts', data)
+            status, _ = self.request('/contacts', {'email': email, 'segments': [{'id': self.audience}]})
         elif status == 200 and contact.get('unsubscribed') is False:
             # An existing global contact's unsubscribe flag is never overwritten.
             scoped, member = self.request('/audiences/' + self.audience + '/contacts/' + quote(email, safe=''))
@@ -90,7 +86,7 @@ def process(store, provider, origin, now, batch=4):
     with store.db() as db:
         pending = db.execute('SELECT email,nonce,mail_tries FROM pending WHERE mailed IS NULL '
                              'AND mail_after<=? ORDER BY requested LIMIT ?', (now, batch)).fetchall()
-        contacts = db.execute('SELECT email,name,sync_tries FROM contacts WHERE sync_result IS NULL '
+        contacts = db.execute('SELECT email,sync_tries FROM contacts WHERE sync_result IS NULL '
                               'AND sync_after<=? ORDER BY confirmed LIMIT ?', (now, batch)).fetchall()
     errors = []
     for row in pending:
@@ -103,7 +99,7 @@ def process(store, provider, origin, now, batch=4):
                 db.execute('UPDATE pending SET mail_tries=mail_tries+1,mail_after=? WHERE nonce=?',
                            (retry_after(now, row['mail_tries']), row['nonce']))
     for row in contacts:
-        result, status = provider.subscribe(row['email'], row['name'])
+        result, status = provider.subscribe(row['email'])
         with store.db() as db:
             if result:
                 db.execute('UPDATE contacts SET sync_result=? WHERE email=?', (result, row['email']))
