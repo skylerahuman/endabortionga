@@ -1,0 +1,15 @@
+[Unit]
+Description=Verify and deploy the latest protected GitHub production release
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/eag-public/pull-release.py
+StateDirectory=eag-public
+StateDirectoryMode=0755
+UMask=0022
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+TimeoutStartSec=180
