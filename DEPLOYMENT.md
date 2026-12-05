@@ -4,9 +4,10 @@
 
 Read the three HTML files in `site/` (51 words in the main content including headings and
 buttons). Verify that the home page's single mission sentence reflects the organization's position,
-the Givebutter campaign is receiving donations, and someone monitors `info@endabortionga.org` for
-join requests. The campaign link matched the prior live site's donation configuration, and the
-address was listed on its join page; this does not establish that mail is being delivered.
+the Givebutter campaign is receiving donations, and someone monitors
+`communications@endabortionga.org` for join requests. The campaign link matched the prior live
+site's donation configuration. The join address was supplied by the site owner; delivery has not
+been tested.
 
 The [End Abortion Georgia NotebookLM notebook](https://notebook.google.com/notebook/da817bd5-4090-4862-9de6-c841434bcb1e)
 provided background on equal protection and Christian framing. Its cited sources (including *The

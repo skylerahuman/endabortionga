@@ -29,7 +29,7 @@ class SiteTests(unittest.TestCase):
         paths = {
             "index.html": None,
             "donations/index.html": "https://givebutter.com/end-abortion-ga",
-            "join/index.html": "mailto:info@endabortionga.org?subject=Join%20the%20Network",
+            "join/index.html": "mailto:communications@endabortionga.org?subject=Join%20the%20Network",
         }
         public = {str(p.relative_to(ROOT / "site")) for p in (ROOT / "site").rglob("*") if p.is_file()}
         self.assertEqual(public, {*paths, "site.css"})
