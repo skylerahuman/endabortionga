@@ -55,8 +55,8 @@ def fetch(branch, commit, target):
                and r["conclusion"] == "success" and r["head_repository"]["full_name"] == REPO for r in runs):
         print(f"{branch}: waiting for a successful push workflow at {commit}", flush=True)
         return False
-    # Static source is the release. Read only these files at the exact tested Git
-    # commit; no mutable release tags, build credentials, or deployment scripts.
+    # Deploy the public assets at the exact tested Git commit. Trusted backend
+    # scripts and units are installed independently, never executed from a release.
     source = f"https://raw.githubusercontent.com/{REPO}/{commit}/site/"
     try:
         for name in sorted(FILES):
@@ -80,8 +80,6 @@ def validate_health(release):
             for path, name in PAGES.items():
                 if get(LOCAL + path, LIMIT) != (release / name).read_bytes():
                     raise ValueError("Live content differs from release")
-            if len(json.loads(get(LOCAL + "/api/regions", LIMIT))["regions"]) != 6:
-                raise ValueError("Live map data is not available")
             return
         except (URLError, OSError, ValueError):
             time.sleep(0.5)

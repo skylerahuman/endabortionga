@@ -1,0 +1,10 @@
+[Unit]
+Description=Check the End Abortion Georgia confirmation and contact queue
+
+[Timer]
+OnActiveSec=15s
+OnUnitInactiveSec=30s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

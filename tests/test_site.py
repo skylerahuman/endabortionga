@@ -30,7 +30,7 @@ class Page(HTMLParser):
 
 
 class SiteTests(unittest.TestCase):
-    def test_three_pages_keep_map_and_checkout_separate(self):
+    def test_three_pages_keep_signup_and_checkout_separate(self):
         public = {str(p.relative_to(ROOT / "site")) for p in (ROOT / "site").rglob("*") if p.is_file()}
         self.assertEqual(public, FILES)
         for route, path in PAGES.items():
@@ -40,7 +40,8 @@ class SiteTests(unittest.TestCase):
                 page = Page()
                 page.feed(source)
                 self.assertEqual(page.links[1:4], ["/", "/connect", "/support"])
-                self.assertEqual(page.scripts, ["/assets/connect.js"] if route == "/connect" else [])
+                self.assertFalse(page.scripts)
+                self.assertNotIn("movement-map", source)
                 if route == "/support":
                     self.assertEqual(len(page.frames), 1)
                     self.assertTrue(page.frames[0].startswith("https://givebutter.com/embed/c/end-abortion-ga?"))
@@ -49,11 +50,12 @@ class SiteTests(unittest.TestCase):
                     self.assertFalse(page.frames)
                 if route == "/connect":
                     self.assertIn("mailto:communications@endabortionga.org?subject=Join%20the%20Network", page.links)
+                    self.assertNotRegex(source, r'name="(name|district|password|address)"')
 
     def test_http_paths(self):
-        paths = {**dict.fromkeys(PAGES, 200), "/site.css": 200, "/assets/connect.js": 200,
-                 "/data/georgia-regions.json": 200, "/join": 308, "/donations": 308,
-                 "/faqs": 404, "/georgia-battle": 404, "/hb441.txt": 404,
+        paths = {**dict.fromkeys(PAGES, 200), "/site.css": 200, "/assets/equal-protection.webp": 200,
+                 "/join": 308, "/join-the-fight": 308, "/donations": 308, "/assets/connect.js": 404,
+                 "/api/regions": 404, "/faqs": 404, "/georgia-battle": 404, "/hb441.txt": 404,
                  "/HB441.pdf": 404, "/api/auth/register": 404}
         with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
             server.root = ROOT / "site"
