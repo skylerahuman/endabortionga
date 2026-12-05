@@ -1,12 +1,12 @@
 # End Abortion Georgia
 
-Three static pages: [home](site/index.html), [donations](site/donations/index.html), and
-[join the network](site/join/index.html). Donations go to the hosted Givebutter campaign.
-Joining starts with an email; the site collects no personal information.
+- [Home](site/index.html): mission and two actions.
+- [Connect](site/connect/index.html): the original interactive Georgia map and email link.
+- [Give](site/support/index.html): the live Givebutter form, embedded directly on the page.
 
 ```sh
-python3 deploy/serve.py --root site
+python3 deploy/serve.py --root site --regions-url https://endabortionga.org/api/regions
 python3 -m unittest discover -s tests -v
 ```
 
-Open http://127.0.0.1:8000. See [deployment and copy review](DEPLOYMENT.md).
+Open http://127.0.0.1:8000. See [deployment notes](DEPLOYMENT.md).

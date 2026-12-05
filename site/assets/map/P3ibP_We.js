@@ -1,0 +1,1 @@
+const t=globalThis.__sveltekit_16djygn.env;function o(e){const n=["prd","production"].includes(e.PUBLIC_SITE_ENV??"production");return{mapDebug:!n&&e.PUBLIC_SHOW_MAP_DEBUG==="true",previewLabels:!n&&e.PUBLIC_SHOW_PREVIEW_LABELS==="true"}}export{o as d,t as e};

@@ -9,12 +9,13 @@ import time
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
+from manifest import FILES, PAGES
+
 REPO = "skylerahuman/endabortionga"
 BASE = Path("/var/lib/eag-public")
-FILES = {"index.html", "donations/index.html", "join/index.html", "site.css"}
-LIMIT = 256 * 1024
+LIMIT = 2 * 1024 * 1024
 SERVICE = "eag-public.service"
-LEGACY = "eag-site.service"
+LOCAL = "http://127.0.0.1:3103"
 
 
 def get(url, limit):
@@ -76,10 +77,11 @@ def fetch(branch, commit, target):
 def validate_health(release):
     for _ in range(20):
         try:
-            for path, name in (("", "index.html"), ("donations/", "donations/index.html"),
-                               ("join/", "join/index.html"), ("site.css", "site.css")):
-                if get("http://127.0.0.1:3101/" + path, LIMIT) != (release / name).read_bytes():
+            for path, name in PAGES.items():
+                if get(LOCAL + path, LIMIT) != (release / name).read_bytes():
                     raise ValueError("Live content differs from release")
+            if len(json.loads(get(LOCAL + "/api/regions", LIMIT))["regions"]) != 6:
+                raise ValueError("Live map data is not available")
             return
         except (URLError, OSError, ValueError):
             time.sleep(0.5)
@@ -112,14 +114,10 @@ def deploy(verify_dev):
             raise ValueError("Existing release differs from tested Git commit")
     select(current, release)
     try:
-        if previous is None:
-            systemctl("start", SERVICE)
+        systemctl("start", SERVICE)
         validate_health(release)
-        if previous is None:
-            systemctl("enable", SERVICE)
-            if systemctl("is-enabled", "--quiet", LEGACY, check=False) == 0:
-                systemctl("disable", LEGACY)
-        else:
+        systemctl("enable", SERVICE)
+        if previous:
             select(BASE / "previous", previous)
     except Exception:
         if previous:
@@ -127,8 +125,6 @@ def deploy(verify_dev):
         else:
             current.unlink(missing_ok=True)
             systemctl("disable", "--now", SERVICE, check=False)
-            if Path("/etc/systemd/system/eag-site.service").is_file():
-                systemctl("enable", "--now", LEGACY)
         raise
     print(f"prd: deployed {commit}", flush=True)
 
