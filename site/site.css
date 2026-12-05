@@ -13,12 +13,6 @@
 	gap: clamp(1.25rem, 4vw, 4rem);
 	align-items: center;
 }
-.landing-kicker {
-	color: #7b1e1e;
-	font: 600 0.75rem/1.45 Outfit, system-ui, sans-serif;
-	letter-spacing: .14em;
-	text-transform: uppercase;
-}
 .landing-copy h1 {
 	margin: .65rem 0 .9rem;
 	font: 700 clamp(2.85rem, 5.6vw, 5.7rem)/.94 'Cormorant Garamond', Georgia, serif;
