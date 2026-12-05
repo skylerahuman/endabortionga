@@ -32,6 +32,12 @@
 	.landing-copy h1 { font-size: clamp(2.55rem, 8vw, 4.2rem); }
 	.landing-art img { height: clamp(8rem, 22svh, 12rem); object-position: 65% 49%; }
 }
+@media (min-width: 48rem) {
+	.viewport-main { display: grid; align-content: safe center; }
+	.viewport-card { max-width: 48rem; margin-inline: auto; }
+	.viewport-card--give { max-width: 36rem; }
+}
+#join-network { scroll-margin-top: 5.5rem; }
 .join-card { max-width: 48rem; padding: clamp(1rem, 3vw, 2rem); border: 1px solid #cfc4b0; background: #faf7f1; }
 .join-card h1 { font: 700 clamp(2.15rem, 5vw, 3.5rem)/1.02 'Cormorant Garamond', Georgia, serif; margin-bottom: .65rem; }
 .signup-status { margin-block: .75rem; padding: .85rem 1rem; max-width: 36rem; background: #ece5d8; border-left: 4px solid #7b1e1e; }
