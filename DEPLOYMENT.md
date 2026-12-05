@@ -1,57 +1,34 @@
-# Review and deploy
+# End Abortion Georgia deployment
 
-## Review the copy
+Public URLs are `/`, `/connect`, and `/support`. `/join` and `/donations` redirect for compatibility.
+Old article routes, bill text and account screens are not exposed by the new frontend. The existing
+application, data and payment integration are not deleted.
 
-Read the three HTML files in `site/` (51 words in the main content including headings and
-buttons). Verify that the home page's single mission sentence reflects the organization's position,
-the Givebutter campaign is receiving donations, and someone monitors
-`communications@endabortionga.org` for join requests. The campaign link matched the prior live
-site's donation configuration. The join address was supplied by the site owner; delivery has not
-been tested.
+## Frontend assets
 
-The [End Abortion Georgia NotebookLM notebook](https://notebook.google.com/notebook/da817bd5-4090-4862-9de6-c841434bcb1e)
-provided background on equal protection and Christian framing. Its cited sources (including *The
-Five Tenets of Abolitionism* and *On Abolishing Abortion*) are not statements by End Abortion
-Georgia. The site does not attribute those organizations' positions, programs, or claims to us.
-The old content and bill text, including the coercion language, are not in the deployable site.
-Archived source remains in Git history. Existing private data is not migrated or deleted.
+The logo, typography, palette, map CSS, map data and map JavaScript assets came from the previous
+public production build. `site/assets/connect.js` mounts that exact map component without loading
+the old site navigation or sections. `deploy/serve.py` serves only files in `deploy/manifest.py`
+and forwards the single read-only aggregate endpoint to the legacy app over loopback. Give embeds
+the existing campaign checkout directly and keeps a separate-page link only as a fallback. The
+site does not process payments.
 
-## Normal release
+## Releases
 
-1. Push to `dev` and create a PR from `dev` into `prd`.
-2. Review copy in that PR and wait for the required `build` check. The repository owner merges.
-3. The `prd` push workflow tests the production commit. The Lightsail timer polls protected
-   `prd`, accepts only a successful push workflow for its exact HEAD, fetches the four static
-   files directly from that immutable Git commit, and atomically switches the active files.
-   PRs and dev builds cannot deploy. No GitHub or AWS credential is needed for the pull.
-4. Check the public site and `journalctl -u eag-public-deploy -n 30`. The public paths are `/`,
-   `/donations/`, and `/join/`; legacy content and APIs return 404.
+Push to `dev` and open a PR from `dev` to protected `prd`. After the owner merges and the GitHub
+`prd` workflow passes, `eag-public-deploy.timer` pulls allowlisted static assets from that exact
+commit. It switches releases by atomic symlink and verifies all three pages and the live region API
+locally. The poll runs about every five minutes; no secrets go to GitHub Actions.
 
-## Lightsail bootstrap
+The public frontend runs on port 3103 behind Caddy and the original backend remains on port 3101.
+Neither port should be opened in the Lightsail firewall. The public Caddy apex upstream is
+`host.docker.internal:3103`. Do not change the other sites or mail services.
 
-This targets `endabortionga-inbox-vm` in `us-east-2`. Use Systems Manager for host access. The
-existing Caddy reverse proxy for the apex must continue to forward to host port 3101. Only
-Caddy should expose web ports publicly; do not open 3101 in the Lightsail firewall.
+Trusted host files in `deploy/` are installed separately by SSM. Install `serve.py`,
+`pull-release.py`, and `manifest.py` to `/opt/eag-public/` and the three `eag-public*` unit files
+to `/etc/systemd/system/`. Reload systemd and enable `eag-public-deploy.timer`.
 
-As root, from a trusted checkout (repeat when the trusted host code or units change):
-
-```sh
-install -d -m 0755 /opt/eag-public /var/lib/eag-public
-install -m 0644 deploy/{serve.py,pull-release.py} /opt/eag-public/
-install -m 0644 deploy/eag-public.service deploy/eag-public-deploy.{service,timer} /etc/systemd/system/
-systemctl daemon-reload
-python3 /opt/eag-public/pull-release.py --verify-dev
-systemctl enable --now eag-public-deploy.timer
-```
-
-Install these three unit files: `eag-public.service`, `eag-public-deploy.service`, and
-`eag-public-deploy.timer`. On the first compatible production release, the new service takes
-over port 3101 and disables the old service after a successful health check. If the health
-check fails, the old service is restored. Subsequent releases switch the symlink without
-restarting. The host is never sent application code to execute as part of an ordinary release.
-
-For rollback, stop the timer and atomically replace `/var/lib/eag-public/current` with a
-symlink to the absolute path returned by `readlink /var/lib/eag-public/previous`. If there is
-no previous static release, disable/stop `eag-public.service`, remove only the `current` symlink,
-and enable/start `eag-site.service` if still installed. Restore a known-good `prd` through the PR
-process before restarting the timer.
+To roll back a compatible frontend, stop the timer and atomically repoint
+`/var/lib/eag-public/current` to `previous`. To restore the original full site, point the apex
+reverse proxy at port 3101. Restore a known-good `prd` through the PR process before restarting
+the timer. Check deploy logs with `journalctl -u eag-public-deploy -n 30`.

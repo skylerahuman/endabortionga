@@ -1,0 +1,3 @@
+# Preserve exact upstream-generated map and theme bytes.
+site/assets/map/*.js -whitespace
+site/assets/*.css -whitespace

@@ -1,5 +1,5 @@
 # Project guidelines
 
-Keep the site to three pages and one stylesheet in `site/`. Do not add scripts, local forms,
-accounts, or archived content to the public directory. Verify new factual claims and links before
-publishing. Run `python3 -m unittest discover -s tests -v` for changes.
+Keep the original visual identity and three public pages. The only public data API is for
+read-only aggregate map figures. Do not build a separate payment form or collect payment details.
+Run `python3 -m unittest discover -s tests -v`, and browser-check the map and embedded donation form.

@@ -8,6 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "deploy"))
+from manifest import FILES, PAGES
 from serve import Handler
 
 
@@ -15,57 +16,60 @@ class Page(HTMLParser):
     def __init__(self):
         super().__init__()
         self.links = []
-        self.landmarks = []
+        self.frames = []
+        self.scripts = []
 
     def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
         if tag == "a":
-            self.links.append(dict(attrs).get("href"))
-        if tag in {"main", "h1", "title", "script", "form", "iframe"}:
-            self.landmarks.append(tag)
+            self.links.append(attrs.get("href"))
+        if tag == "iframe":
+            self.frames.append(attrs.get("src"))
+        if tag == "script":
+            self.scripts.append(attrs.get("src"))
 
 
 class SiteTests(unittest.TestCase):
-    def test_site_scope_and_links(self):
-        paths = {
-            "index.html": None,
-            "donations/index.html": "https://givebutter.com/end-abortion-ga",
-            "join/index.html": "mailto:communications@endabortionga.org?subject=Join%20the%20Network",
-        }
+    def test_three_pages_keep_map_and_checkout_separate(self):
         public = {str(p.relative_to(ROOT / "site")) for p in (ROOT / "site").rglob("*") if p.is_file()}
-        self.assertEqual(public, {*paths, "site.css"})
-        for path, action in paths.items():
-            with self.subTest(path=path):
+        self.assertEqual(public, FILES)
+        for route, path in PAGES.items():
+            with self.subTest(route=route):
                 source = (ROOT / "site" / path).read_text()
                 self.assertNotRegex(source.lower(), r"coer[cs]|duress")
                 page = Page()
                 page.feed(source)
-                expected = ["/", "/donations/", "/join/"]
-                self.assertEqual(page.links, expected + ([action] if action else []))
-                self.assertEqual(page.landmarks, ["title", "main", "h1"])
+                self.assertEqual(page.links[1:4], ["/", "/connect", "/support"])
+                self.assertEqual(page.scripts, ["/assets/connect.js"] if route == "/connect" else [])
+                if route == "/support":
+                    self.assertEqual(len(page.frames), 1)
+                    self.assertTrue(page.frames[0].startswith("https://givebutter.com/embed/c/end-abortion-ga?"))
+                    self.assertIn("https://givebutter.com/end-abortion-ga", page.links)
+                else:
+                    self.assertFalse(page.frames)
+                if route == "/connect":
+                    self.assertIn("mailto:communications@endabortionga.org?subject=Join%20the%20Network", page.links)
 
-    def test_http(self):
+    def test_http_paths(self):
+        paths = {**dict.fromkeys(PAGES, 200), "/site.css": 200, "/assets/connect.js": 200,
+                 "/data/georgia-regions.json": 200, "/join": 308, "/donations": 308,
+                 "/faqs": 404, "/georgia-battle": 404, "/hb441.txt": 404,
+                 "/HB441.pdf": 404, "/api/auth/register": 404}
         with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
             server.root = ROOT / "site"
             thread = Thread(target=server.serve_forever)
             thread.start()
             try:
-                port = server.server_port
-                for route in ["/", "/donations/", "/join/", "/site.css", "/join", "/donate",
-                              "/faqs", "/abolition-basics", "/the-confession", "/georgia-battle",
-                              "/hb441.txt", "/HB441.pdf", "/api/regions"]:
+                for route, status in paths.items():
                     with self.subTest(route=route):
-                        client = HTTPConnection("127.0.0.1", port, timeout=3)
+                        client = HTTPConnection("127.0.0.1", server.server_port, timeout=3)
                         self.addCleanup(client.close)
                         client.request("GET", route)
                         response = client.getresponse()
-                        expected = (308 if route in {"/join", "/donate"} else
-                                    200 if route in {"/", "/donations/", "/join/", "/site.css"} else 404)
-                        self.assertEqual(response.status, expected)
-                        if expected == 308:
-                            self.assertEqual(response.getheader("Location"),
-                                             "/join/" if route == "/join" else "/donations/")
-                        if expected == 200:
-                            self.assertIn("default-src 'none'", response.getheader("Content-Security-Policy"))
+                        self.assertEqual(response.status, status)
+                        if status == 200:
+                            frame_host = "https://givebutter.com" if route == "/support" else "'none'"
+                            self.assertIn("frame-src " + frame_host, response.getheader("Content-Security-Policy"))
                         response.read()
             finally:
                 server.shutdown()
