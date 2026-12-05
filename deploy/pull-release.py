@@ -55,8 +55,8 @@ def fetch(branch, commit, target):
                and r["conclusion"] == "success" and r["head_repository"]["full_name"] == REPO for r in runs):
         print(f"{branch}: waiting for a successful push workflow at {commit}", flush=True)
         return False
-    # Static source is the release. Read only these files at the exact tested Git
-    # commit; no mutable release tags, build credentials, or deployment scripts.
+    # Deploy the public assets at the exact tested Git commit. Trusted backend
+    # scripts and units are installed independently, never executed from a release.
     source = f"https://raw.githubusercontent.com/{REPO}/{commit}/site/"
     try:
         for name in sorted(FILES):

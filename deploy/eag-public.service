@@ -4,8 +4,12 @@ After=network.target eag-site.service
 ConditionPathExists=/var/lib/eag-public/current/index.html
 
 [Service]
-ExecStart=/usr/bin/python3 /opt/eag-public/serve.py --root /var/lib/eag-public/current --host 0.0.0.0 --port 3103
-DynamicUser=yes
+ExecStart=/usr/bin/python3 /opt/eag-public/serve.py --root /var/lib/eag-public/current --host 0.0.0.0 --port 3103 --organizing-db /var/lib/eag-organize --trust-proxy
+User=eag-organize
+Group=eag-organize
+StateDirectory=eag-organize
+StateDirectoryMode=0700
+UMask=0077
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes

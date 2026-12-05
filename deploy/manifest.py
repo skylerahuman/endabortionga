@@ -7,7 +7,7 @@ ALIASES = {
 }
 ASSETS = {
     "site.css", "assets/theme.css", "assets/map.css", "assets/connect.js",
-    "assets/eag-logo.png", "data/georgia-regions.json",
+    "assets/eag-logo.png", "assets/equal-protection.webp", "data/georgia-regions.json",
     *(f"assets/map/{name}.js" for name in (
         "66o085e4", "BCu18FGX", "BERz7Ce-", "BoZYqm-J", "CGC8qxgk", "COwYch1z",
         "CYSrjPyd", "CqQ2TslL", "DzbkBi-H", "LV_xhVHX", "P3ibP_We", "i-kiBC2E", "j9CQ_e78",

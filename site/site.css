@@ -1,4 +1,55 @@
-.site-copy { max-width: 37em; }
+.landing {
+	flex: 1;
+	display: grid;
+	align-items: center;
+	background: radial-gradient(ellipse at 90% 88%, #e9dfce, transparent 60%);
+}
+.landing-inner {
+	width: min(100%, 82rem);
+	margin-inline: auto;
+	padding: clamp(1.45rem, 4.7vw, 4.9rem) clamp(1.15rem, 4.8vw, 4.8rem);
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: clamp(1.25rem, 4vw, 4rem);
+	align-items: center;
+}
+.landing-kicker {
+	color: #7b1e1e;
+	font: 600 0.75rem/1.45 Outfit, system-ui, sans-serif;
+	letter-spacing: .14em;
+	text-transform: uppercase;
+}
+.landing-copy h1 {
+	margin: .65rem 0 .9rem;
+	font: 700 clamp(2.85rem, 5.6vw, 5.7rem)/.94 'Cormorant Garamond', Georgia, serif;
+	letter-spacing: -.025em;
+	text-wrap: balance;
+}
+.landing-mission {
+	max-width: 36em;
+	color: #3e362b;
+	font: 400 clamp(1.02rem, 1.55vw, 1.28rem)/1.5 'Source Serif 4', Georgia, serif;
+}
+.landing-actions { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.4rem; }
+.landing-art { border: 1px solid #653c31; padding: .42rem; background: #e8ddca; }
+.landing-art img { display: block; width: 100%; height: clamp(19rem, 48svh, 36rem); object-fit: cover; object-position: 67% center; }
+@media (max-width: 48rem) {
+	.landing-inner { grid-template-columns: 1fr; }
+	.landing-copy h1 { font-size: clamp(2.55rem, 8vw, 4.2rem); }
+	.landing-art img { height: clamp(8rem, 22svh, 12rem); object-position: 65% 49%; }
+}
+.join-card { max-width: 48rem; padding: clamp(1rem, 3vw, 2rem); border: 1px solid #cfc4b0; background: #faf7f1; }
+.join-card h2 { font: 700 2.1rem/1.05 'Cormorant Garamond', Georgia, serif; margin-bottom: .5rem; }
+.join-form { display: grid; gap: 1rem; margin-top: 1rem; }
+.join-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: .65rem 1rem; }
+.join-fields label { display: grid; gap: .25rem; font-weight: 600; }
+.join-fields label span, .join-hint { color: #534639; font-size: .92rem; font-weight: 400; }
+.join-fields input { width: 100%; min-height: 44px; border: 1px solid #9c8774; background: #fff; padding: .45rem .55rem; font: inherit; }
+.join-fields input:focus-visible, .join-form input:focus-visible { outline: 2px solid #7b1e1e; outline-offset: 2px; }
+.join-consent { display: flex; align-items: flex-start; gap: .7rem; cursor: pointer; }
+.join-consent input { margin-top: .22rem; width: 1.2rem; height: 1.2rem; flex: none; accent-color: #7b1e1e; }
+.join-form button { justify-self: start; }
+.join-trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 .site-button, .site-nav-connect {
 	display: inline-flex;
 	align-items: center;
