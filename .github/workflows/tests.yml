@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - name: Require dev as the production PR source
         if: github.event_name == 'pull_request' && github.base_ref == 'prd'
         env:
@@ -21,27 +23,3 @@ jobs:
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         run: test "$HEAD_BRANCH" = dev && test "$HEAD_REPO" = "$GITHUB_REPOSITORY"
       - run: python3 -m unittest discover -s tests -v
-  publish:
-    needs: build
-    if: github.event_name == 'push'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - name: Publish static files for this exact commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # Store paths relative to the public document root.
-          (cd site && python3 -m zipfile -c "$RUNNER_TEMP/site.zip" index.html donations/index.html join/index.html site.css)
-          tag="${GITHUB_REF_NAME}-site-${GITHUB_SHA}"
-          flags=()
-          if [ "$GITHUB_REF_NAME" = dev ]; then flags+=(--prerelease); fi
-          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$tag" "$RUNNER_TEMP/site.zip" --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" --title "$GITHUB_REF_NAME site ${GITHUB_SHA:0:7}" \
-              --notes "Static site built by GitHub Actions from $GITHUB_SHA." --latest=false "${flags[@]}"
-          fi

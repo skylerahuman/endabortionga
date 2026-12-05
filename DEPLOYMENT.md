@@ -19,10 +19,10 @@ Archived source remains in Git history. Existing private data is not migrated or
 
 1. Push to `dev` and create a PR from `dev` into `prd`.
 2. Review copy in that PR and wait for the required `build` check. The repository owner merges.
-3. The `prd` push workflow tests and publishes a ZIP to a commit-specific GitHub Release.
-   The Lightsail timer polls protected `prd`, accepts only a successful push workflow for its
-   exact HEAD, checks the GitHub asset digest, and atomically switches the active files.
-   PRs and dev prereleases cannot deploy. No GitHub or AWS credential is needed for the pull.
+3. The `prd` push workflow tests the production commit. The Lightsail timer polls protected
+   `prd`, accepts only a successful push workflow for its exact HEAD, fetches the four static
+   files directly from that immutable Git commit, and atomically switches the active files.
+   PRs and dev builds cannot deploy. No GitHub or AWS credential is needed for the pull.
 4. Check the public site and `journalctl -u eag-public-deploy -n 30`. The public paths are `/`,
    `/donations/`, and `/join/`; legacy content and APIs return 404.
 

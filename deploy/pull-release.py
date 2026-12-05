@@ -1,17 +1,13 @@
 """Trusted Lightsail updater. Never execute files from a downloaded release."""
 import argparse
-from hashlib import sha256
-from io import BytesIO
 import json
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import tempfile
 import time
 from urllib.error import URLError
 from urllib.request import Request, urlopen
-from zipfile import ZipFile
 
 REPO = "skylerahuman/endabortionga"
 BASE = Path("/var/lib/eag-public")
@@ -58,24 +54,22 @@ def fetch(branch, commit, target):
                and r["conclusion"] == "success" and r["head_repository"]["full_name"] == REPO for r in runs):
         print(f"{branch}: waiting for a successful push workflow at {commit}", flush=True)
         return False
-    tag = f"{branch}-site-{commit}"
-    release = api(f"releases/tags/{tag}")
-    asset, = [a for a in release["assets"] if a["name"] == "site.zip" and a["state"] == "uploaded"]
-    if release["draft"] or release["prerelease"] != (branch == "dev"):
-        raise ValueError("Unexpected release visibility")
-    archive = get(f"https://github.com/{REPO}/releases/download/{tag}/site.zip", LIMIT)
-    if asset["digest"] != "sha256:" + sha256(archive).hexdigest():
-        raise ValueError("Release asset digest mismatch")
-    with ZipFile(BytesIO(archive)) as bundle:
-        entries = bundle.infolist()
-        if len(entries) != len(FILES) or {entry.filename for entry in entries} != FILES:
-            raise ValueError("Unexpected release files")
-        if sum(entry.file_size for entry in entries) > LIMIT:
-            raise ValueError("Oversized extracted release")
-        for entry in entries:
-            path = target / entry.filename
+    # Static source is the release. Read only these files at the exact tested Git
+    # commit; no mutable release tags, build credentials, or deployment scripts.
+    source = f"https://raw.githubusercontent.com/{REPO}/{commit}/site/"
+    try:
+        for name in sorted(FILES):
+            data = get(source + name, LIMIT)
+            if not data:
+                raise ValueError(f"Empty release file: {name}")
+            path = target / name
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(bundle.read(entry))
+            path.write_bytes(data)
+    except URLError as error:
+        if getattr(error, "code", None) == 404:
+            print(f"{branch}: {commit} has no complete static release", flush=True)
+            return False
+        raise
     return True
 
 
@@ -105,7 +99,7 @@ def deploy(verify_dev):
         staging = Path(work) / "site"
         if not fetch(branch, commit, staging):
             if verify_dev:
-                raise RuntimeError("No verified dev artifact")
+                raise RuntimeError("No tested dev release")
             return
         if head(branch) != commit:
             raise RuntimeError("Branch changed during download; retry next poll")
@@ -115,7 +109,7 @@ def deploy(verify_dev):
         if not release.exists():
             staging.rename(release)
         elif any((release / f).read_bytes() != (staging / f).read_bytes() for f in FILES):
-            raise ValueError("Existing release differs from verified artifact")
+            raise ValueError("Existing release differs from tested Git commit")
     select(current, release)
     try:
         if previous is None:
@@ -141,5 +135,5 @@ def deploy(verify_dev):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--verify-dev", action="store_true", help="Download/verify dev without deploying")
+    parser.add_argument("--verify-dev", action="store_true", help="Fetch the tested dev release without deploying")
     deploy(parser.parse_args().verify_dev)
