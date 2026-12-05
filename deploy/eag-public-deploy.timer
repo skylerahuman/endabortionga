@@ -1,0 +1,9 @@
+[Unit]
+Description=Poll GitHub for a reviewed End Abortion Georgia release
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=5min
+
+[Install]
+WantedBy=timers.target

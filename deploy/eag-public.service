@@ -1,0 +1,17 @@
+[Unit]
+Description=End Abortion Georgia static site
+Conflicts=eag-site.service
+After=eag-site.service network.target
+ConditionPathExists=/var/lib/eag-public/current/index.html
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/eag-public/serve.py --root /var/lib/eag-public/current --host 0.0.0.0 --port 3101
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

@@ -1,120 +1,56 @@
-# Local development and deployment
+# Review and deploy
 
-Repository: `skylerahuman/endabortionga`.
-Local working copy: `/home/sky/endabortionga`.
+## Review the copy
 
-The initial SvelteKit preview source and prepared pipeline were imported from the
-previous working copy; deployment now uses only this repository.
+Read the three HTML files in `site/` (51 words in the main content including headings and
+buttons). Verify that the home page's single mission sentence reflects the organization's position,
+the Givebutter campaign is receiving donations, and someone monitors `info@endabortionga.org` for
+join requests. The campaign link matched the prior live site's donation configuration, and the
+address was listed on its join page; this does not establish that mail is being delivered.
 
-```sh
-npm ci
-npm run dev -- --host 127.0.0.1
-npm run build
-```
+The [End Abortion Georgia NotebookLM notebook](https://notebook.google.com/notebook/da817bd5-4090-4862-9de6-c841434bcb1e)
+provided background on equal protection and Christian framing. Its cited sources (including *The
+Five Tenets of Abolitionism* and *On Abolishing Abortion*) are not statements by End Abortion
+Georgia. The site does not attribute those organizations' positions, programs, or claims to us.
+The old content and bill text, including the coercion language, are not in the deployable site.
+Archived source remains in Git history. Existing private data is not migrated or deleted.
 
-Node 22 is used locally and in CI. Native SQLite compilation requires Python 3,
-make and a C++ compiler (Ubuntu ARM64 runners provide these). On NixOS use a
-Nix shell with python3, gnumake and gcc for npm install/build commands.
-No secrets are needed to build. Movement accounts,
-district registrations/history and communication preferences use SQLite at local
-`.data/movement-map.sqlite`; production requires an explicit private persistent
-`DATABASE_PATH`. This is separate from the legacy volunteers API's optional Neon
-`DATABASE_URL`. See `plans/movement-map-operations.md` and `.env.example`.
+## Normal release
 
-Before using the new account APIs on the dev host, apply the persistent-state settings
-from `deploy/eag-cicd.nix`: `/var/lib/eag-preview/movement.sqlite`, a private systemd
-StateDirectory, and the display environment flags. Source/artifact pushes do not apply
-host configuration. Never put account storage inside a versioned release directory.
+1. Push to `dev` and create a PR from `dev` into `prd`.
+2. Review copy in that PR and wait for the required `build` check. The repository owner merges.
+3. The `prd` push workflow tests and publishes a ZIP to a commit-specific GitHub Release.
+   The Lightsail timer polls protected `prd`, accepts only a successful push workflow for its
+   exact HEAD, checks the GitHub asset digest, and atomically switches the active files.
+   PRs and dev prereleases cannot deploy. No GitHub or AWS credential is needed for the pull.
+4. Check the public site and `journalctl -u eag-public-deploy -n 30`. The public paths are `/`,
+   `/donations/`, and `/join/`; legacy content and APIs return 404.
 
-## Branches
+## Lightsail bootstrap
 
-- `dev`: the full existing SvelteKit application at https://dev.endabortionga.org.
-- `prd`: the production application at https://endabortionga.org after the launch PR merges.
-- `prd` is the default branch. There is no separate main branch.
+This targets `endabortionga-inbox-vm` in `us-east-2`. Use Systems Manager for host access. The
+existing Caddy reverse proxy for the apex must continue to forward to host port 3101. Only
+Caddy should expose web ports publicly; do not open 3101 in the Lightsail firewall.
 
-Production is protected by a required PR, required `build` check and owner-only
-update policy. Bootstrap branches were initialized before applying protections.
-To reapply the GitHub configuration (Administration: write required), run:
+As root, from a trusted checkout (repeat when the trusted host code or units change):
 
 ```sh
-node deploy/configure-github.mjs
-# Only after that command succeeds:
-sudo touch /var/lib/eag-deploy-secrets/production-enabled
-sudo systemctl start eag-deploy.service
+install -d -m 0755 /opt/eag-public /var/lib/eag-public
+install -m 0644 deploy/{serve.py,pull-release.py} /opt/eag-public/
+install -m 0644 deploy/eag-public.service deploy/eag-public-deploy.{service,timer} /etc/systemd/system/
+systemctl daemon-reload
+python3 /opt/eag-public/pull-release.py --verify-dev
+systemctl enable --now eag-public-deploy.timer
 ```
 
-That command makes `prd` the default and applies two independent policies: PRs
-and the `build` check are mandatory even for administrators, while only the
-repository administrator (currently skylerahuman alone) bypasses the restriction
-on updating prd. Do not grant other people administrator access. Force pushes and
-branch deletion are blocked. No automation merges production PRs. Initial branch
-bootstrap precedes protection.
+Install these three unit files: `eag-public.service`, `eag-public-deploy.service`, and
+`eag-public-deploy.timer`. On the first compatible production release, the new service takes
+over port 3101 and disables the old service after a successful health check. If the health
+check fails, the old service is restored. Subsequent releases switch the symlink without
+restarting. The host is never sent application code to execute as part of an ordinary release.
 
-Push work to dev or open a feature PR into dev.
-Promote by opening a PR **from dev into prd**.
-
-## Build and deployment
-
-GitHub-hosted runners build on dev/prd pushes and PRs. The required `build` job
-checks the production PR source, typechecks Svelte, runs blocking unit tests and
-contiguous region coverage validation, builds SvelteKit and smoke-tests its HTTP server,
-SQLite aggregate API and unavailable legacy volunteers response. The earlier baseline
-typecheck/navigation failures are fixed. Third-party dependency audit findings still
-need a separate review. Native dependency scripts run on the GitHub runner while
-packaging better-sqlite3; never skip those scripts in the release dependency install.
-
-Push builds upload `site-dev` / `site-prd` application artifacts. Builds run on
-Ubuntu ARM64 to match the VM, including native SQLite and password-hashing modules.
-Production runs separately as eag-production, with its own private SQLite database
-at `/var/lib/eag-production/movement.sqlite` and port 3101. Dev uses port 3100 and
-`/var/lib/eag-preview/movement.sqlite`; databases are never copied between them.
-Caddy serves the old holding artifact until the first application release is
-selected. Thereafter it proxies the production application. Both branches are
-health-checked through `/api/regions`, exercising SQLite, with automatic artifact
-rollback on failure. Code rollback does not roll back database migrations; back up
-the private databases before future schema-changing deployments.
-
-The owner must merge the dev-to-prd launch PR before production deploys. Merging
-and GitHub checks are never bypassed by the deployer.
-
-The VM polls once per minute, selects a successful run of `tests.yml` from this
-repository and the exact current branch HEAD, checks the artifact SHA-256 digest,
-and safely extracts only regular files/directories. It does not execute package
-scripts or artifact deployment scripts. Releases are root-owned and switched by
-atomic symlink. Dev runs as the unprivileged eag-preview user with a health check
-and automatic rollback on failure. PR builds never deploy.
-
-The PAT is held only in a root-only systemd credential source, never in GitHub
-Actions, git, logs or command arguments. The runner never receives VM credentials.
-The host puller is installed independently at `/opt/eag-deploy/pull-release.py`;
-repository changes do not auto-update it. Host configuration is in
-`/home/sky/oci-dev-nixos/eag-cicd.nix` (a snapshot is in `deploy/eag-cicd.nix`).
-
-```sh
-sudo systemctl start eag-deploy.service
-sudo journalctl -u eag-deploy.service -u eag-preview.service -n 50
-sudo systemctl list-timers eag-deploy.timer
-```
-
-Current and previous releases are under `/var/lib/eag-releases/{dev,prd}/`.
-To roll back manually, stop the deploy timer, atomically point `current` at the
-`previous` release, and restart eag-preview for dev. Revert the offending commit
-through the normal branch workflow before restarting the timer. Old releases are
-retained; monitor disk usage and remove only unreferenced release directories.
-
-## DNS and TLS
-
-Point the apex `A` record to this VM; remove stale `AAAA` records unless IPv6 also
-reaches this VM. Ports 80 and 443 must remain reachable. Caddy obtains and renews
-TLS certificates automatically once DNS resolves correctly. Cloudflare DNS-only
-mode is simplest for initial issuance; use Full (strict) if enabling its proxy.
-The existing why.endabortionga.org backend and private admin/data remain untouched.
-The dev host now serves this repository instead of the old EAG frontend.
-
-## Credential rotation
-
-Replace `/var/lib/eag-deploy-secrets/github-token` as root (mode 0600), then restart
-the deploy service. The token needs repository Contents: read and Actions: read
-for polling. Administrative API permissions needed to finish bootstrap are not needed
-by the running puller; replace its credential with a least-privilege token when
-convenient. Keep the production-enabled marker absent until protections succeed.
+For rollback, stop the timer and atomically replace `/var/lib/eag-public/current` with a
+symlink to the absolute path returned by `readlink /var/lib/eag-public/previous`. If there is
+no previous static release, disable/stop `eag-public.service`, remove only the `current` symlink,
+and enable/start `eag-site.service` if still installed. Restore a known-good `prd` through the PR
+process before restarting the timer.

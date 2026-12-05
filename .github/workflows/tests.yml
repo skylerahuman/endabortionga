@@ -4,61 +4,44 @@ on:
     branches: [dev, prd]
   pull_request:
     branches: [dev, prd]
-  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: release-${{ github.ref }}
+  group: site-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
-    name: build
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Require dev as the production PR source
         if: github.event_name == 'pull_request' && github.base_ref == 'prd'
         env:
           HEAD_BRANCH: ${{ github.head_ref }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         run: test "$HEAD_BRANCH" = dev && test "$HEAD_REPO" = "$GITHUB_REPOSITORY"
-      - run: npm ci
-      - run: npm run check
-      - name: Unit tests
-        run: npm run test:unit -- --run
-      - name: Validate contiguous region coverage
-        run: npm run data:validate-regions
-      - run: npm run build
-      - name: Smoke test built preview
-        run: |
-          DATABASE_PATH="$RUNNER_TEMP/smoke.sqlite" PUBLIC_SITE_ENV=prd HOST=127.0.0.1 PORT=3000 ORIGIN=http://127.0.0.1:3000 node build &
-          trap 'kill $!' EXIT
-          for attempt in $(seq 1 30); do
-            if curl --fail --silent http://127.0.0.1:3000/ > /tmp/home.html; then break; fi
-            sleep 1
-          done
-          grep -q '<html' /tmp/home.html
-          curl --fail --silent http://127.0.0.1:3000/api/regions > /tmp/regions.json
-          node -e "const r=require('/tmp/regions.json');if(r.regions.length!==6)process.exit(1)"
-          test "$(curl -s -o /tmp/response -w '%{http_code}' -X POST http://127.0.0.1:3000/api/volunteers -H 'Content-Type: application/json' -d '{}')" = 503
-          grep -q 'not available yet' /tmp/response
-      - name: Package release
-        run: |
-          mkdir -p release
-          cp -r build package.json package-lock.json release/
-          cd release
-          npm ci --omit=dev
-          rm -rf node_modules/.bin
-          cd ..
-          tar -czf site.tar.gz -C release .
-      - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+      - run: python3 -m unittest discover -s tests -v
+  publish:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          name: site-${{ github.ref_name }}
-          path: site.tar.gz
-          retention-days: 30
-          if-no-files-found: error
+          persist-credentials: false
+      - name: Publish static files for this exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Store paths relative to the public document root.
+          (cd site && python3 -m zipfile -c "$RUNNER_TEMP/site.zip" index.html donations/index.html join/index.html site.css)
+          tag="${GITHUB_REF_NAME}-site-${GITHUB_SHA}"
+          flags=()
+          if [ "$GITHUB_REF_NAME" = dev ]; then flags+=(--prerelease); fi
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" "$RUNNER_TEMP/site.zip" --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title "$GITHUB_REF_NAME site ${GITHUB_SHA:0:7}" \
+              --notes "Static site built by GitHub Actions from $GITHUB_SHA." --latest=false "${flags[@]}"
+          fi

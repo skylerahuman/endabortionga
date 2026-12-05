@@ -1,0 +1,55 @@
+:root {
+	color-scheme: light;
+	font: 112.5%/1.6 system-ui, sans-serif;
+	color: #191d18;
+	background: #faf8f1;
+}
+
+body {
+	margin: 0 auto;
+	max-width: 48rem;
+	padding: 0 1.25rem;
+}
+
+nav {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem 1.25rem;
+	padding: 1rem 0;
+	border-bottom: 1px solid #b4b6a9;
+}
+
+a {
+	color: #294c31;
+	text-underline-offset: 0.2em;
+}
+
+a[aria-current="page"] {
+	font-weight: 700;
+}
+
+a:focus-visible {
+	outline: 2px solid #294c31;
+	outline-offset: 4px;
+}
+
+main {
+	padding: clamp(2.5rem, 10vw, 7rem) 0;
+}
+
+h1 {
+	font: 700 clamp(2.25rem, 7vw, 4.5rem)/1.1 Georgia, serif;
+	margin: 0;
+}
+
+p {
+	max-width: 43ch;
+}
+
+.action {
+	display: inline-block;
+	padding: 0.5em 0.8em;
+	border: 1px solid currentColor;
+	border-radius: 0.25rem;
+	overflow-wrap: anywhere;
+}
